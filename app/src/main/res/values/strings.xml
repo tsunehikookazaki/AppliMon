@@ -1,0 +1,83 @@
+<resources>
+    <string name="app_name">AppliMon13</string>
+    <string name="help_title">アプリの使用方法</string>
+    <string name="help_step1_title">1. SwitchBot連携の準備</string>
+    <string name="help_step1_desc">SwitchBotアプリの「プロフィール」→「設定」→「開発者向けオプション」からトークンとシークレットを取得してください。詳しくはこちら</string>
+    <string name="help_step2_title">2. デバイスIDの確認</string>
+    <string name="help_step2_desc">SwitchBotアプリの連携したいプラグをタップし右上の「設定　歯車」→「デバイス情報」から、BLE MACアドレス（デバイスID）を確認してください。コピーはできません。紙に書くか、メモ帳やGooglr Keepに保存してください。6組の16進数の:を取って繋げたのがIDです</string>
+    <string name="help_step3_title">3. 設定の入力</string>
+    <string name="help_step3_desc">アプリのメイン画面の右上のメニューから「トークン等の入力」「プラグの入力」を開き、それぞれ取得した情報を入力して保存してください。</string>
+    <string name="help_step4_title">4. 動作開始</string>
+    <string name="help_step4_desc">アプリのメイン画面で測定間隔などを調整し、「アプリ設定を更新する」を押すと監視が始まります。</string>
+    <string name="help_step5_title">5. ボリューム設定</string>
+    <string name="help_step5_desc">ボリュームは聞き逃さないように通常のスマフォのメディアの音量とは独立しています。サイレントモードでも鳴ります。音量(%)で設定してください（40％がおすすめ）。設定後「アプリ設定を更新する」を押してください。\n無音にするには0%にするか、「通知を終了してアプリを閉じる」ボタンを押し監視を中止してください。</string>
+    <string name="help_step6_title">6. アプリのバージョンアップ</string>
+    <string name="help_step6_desc">アプリをバージョンアップしても、トークン、シークレット、デバイスID、デバイス名、設定値等は引き継がれます。アンインストールすると、新たにインストールしてもこれらは引き継がれません。</string>
+    <string name="back_button">戻る</string>
+    <string name="close_button">閉じる</string>
+
+    <string name="help_detail_title">設定の詳細手順</string>
+    <string name="help_detail_token_title">■ トークンとシークレットの探し方</string>
+    <string name="help_detail_token_content">
+1. SwitchBotアプリを開き、下部の「プロフィール」を開く\n
+2. 「設定」をひらく\n
+3. 「基本データ」を開く\n
+4. 「アプリバージョン」を15回以上トントンと連続でタップする\n
+5. バージョンの下に「開発者向けオプション」が表示されるのでタップして開く\n
+6. トークンとクライアントシークレットが表示されます。右側のコピーマークをタップしてコピーし、Keepメモ等に貼り付けておきましょう。
+    </string>
+    <string name="help_detail_device_title">■ デバイスIDの探し方</string>
+    <string name="help_detail_device_content">
+1. SwitchBotアプリの「ホーム」から、使用するプラグをタップして開く\n
+2. 右上の設定（歯車マーク）をタップする\n
+3. 一番下の「デバイス情報」をタップして開く\n
+4. 「BLE MAC」を確認します（例：60:55:F9:12:34:56）\n
+5. デバイスIDは、この6組の16進数の「：」を取って並べたものになります（例：6055F9123456）。コピーできませんこれを紙に書くかメモしておきましょう。
+    </string>
+    <string name="help_detail_input_title">■ 入力のコツ</string>
+    <string name="help_detail_input_content">
+1. アプリのメイン画面右上の三点をタップし「外部連携設定」を開く\n
+2. Keepメモ等に保存したトークンをコピーし、アプリのトークン欄に貼り付ける\n
+3. シークレットも同様にコピー＆ペーストする\n
+4. メモしたデバイスIDを入力し「保存する」を押す
+    </string>
+    <string name="current_monitoring_target">現在の監視対象: %1$s</string>
+    <string name="current_monitoring_target_two">現在の監視対象: %1$s / %2$s</string>
+
+    <!-- Developer Settings -->
+    <string name="developer_settings_title">API連携設定</string>
+    <string name="label_token">SwitchBot トークン</string>
+    <string name="hint_token">トークンを入力</string>
+    <string name="label_secret">SwitchBot シークレット</string>
+    <string name="hint_secret">シークレットを入力</string>
+    <string name="button_save">保存する</string>
+    <string name="note_how_to_get_keys">※トークンとシークレットはSwitchBotアプリのプロフィール設定から取得できます。</string>
+
+    <!-- Main Activity -->
+    <string name="device_name_default">機器名未設定</string>
+    <string name="status_communicating">SwitchBotと通信中&#8230;</string>
+    <string name="status_connecting_device1">機器1: 接続中&#8230;</string>
+    <string name="status_connecting_device2">機器2: 接続中&#8230;</string>
+    <string name="label_app_settings">【 アプリ設定 】</string>
+    <string name="label_interval">測定間隔(秒)</string>
+    <string name="label_cooldown">ロック(分)</string>
+    <string name="label_volume">音量(%)</string>
+    <string name="button_update_settings">アプリ設定を更新する</string>
+    <string name="button_force_unlock">ロックを強制解除（待機中へ戻す）</string>
+    <string name="button_exit_app">通知を終了してアプリを閉じる</string>
+    <string name="button_open_token_settings">トークン設定画面を開く</string>
+
+    <!-- Settings Activity -->
+    <string name="settings_device1_section">■ 機器1の設定</string>
+    <string name="settings_device2_section">■ 機器2の設定</string>
+    <string name="label_device_display_name">機器名 (表示用)</string>
+    <string name="hint_device_display_name">例：洗濯機</string>
+    <string name="label_device_id">デバイスID</string>
+    <string name="hint_device_id">デバイスIDを入力</string>
+    <string name="label_start_phrase">開始時の発声内容</string>
+    <string name="hint_start_phrase">例：動作を開始しました</string>
+    <string name="label_end_phrase">終了時の発声内容</string>
+    <string name="hint_end_phrase">例：洗濯が終わりました</string>
+    <string name="button_save_settings">保存する</string>
+    <string name="button_api_settings">API連携設定 (トークン等)</string>
+</resources>
