@@ -63,6 +63,7 @@
     <string name="label_cooldown">ロック(分)</string>
     <string name="label_volume">音量(%)</string>
     <string name="button_update_settings">アプリ設定を更新する</string>
+    <string name="button_test_speech">音声をテスト再生する</string>
     <string name="button_force_unlock">ロックを強制解除（待機中へ戻す）</string>
     <string name="button_exit_app">通知を終了してアプリを閉じる</string>
     <string name="button_open_token_settings">トークン設定画面を開く</string>

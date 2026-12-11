@@ -173,6 +173,19 @@
                 android:layout_marginBottom="12dp" />
 
             <Button
+                android:id="@+id/testSpeechButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="200dp"
+                android:maxWidth="320dp"
+                android:backgroundTint="#388E3C"
+                android:layout_gravity="center_horizontal"
+                android:text="@string/button_test_speech"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:layout_marginBottom="12dp" />
+
+            <Button
                 android:id="@+id/unlockButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

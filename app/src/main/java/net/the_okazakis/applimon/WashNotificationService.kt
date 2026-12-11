@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Color
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
@@ -34,12 +35,19 @@ import javax.crypto.spec.SecretKeySpec
 class WashNotificationService : Service(), TextToSpeech.OnInitListener {
 
     private var tts: TextToSpeech? = null
+    @Volatile
+    private var isTtsReady = false
     private var serviceJob: Job? = null
-    private var originalVolume = 0
+    private var originalVolume = -1
     private val client = OkHttpClient()
 
     private val channelId = "WashNotifServiceChannel"
     private val notificationId = 101
+
+    companion object {
+        const val ACTION_TEST_SPEAK = "net.the_okazakis.applimon.ACTION_TEST_SPEAK"
+        const val EXTRA_TEST_TEXT = "extra_test_text"
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -48,6 +56,12 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_TEST_SPEAK) {
+            val testText = intent.getStringExtra(EXTRA_TEST_TEXT) ?: "テスト発声です。音声の設定は正常です。"
+            speak(testText)
+            return START_STICKY
+        }
+
         updateNotification("バックグラウンドで監視中...")
 
         serviceJob?.cancel()
@@ -116,13 +130,28 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            tts?.language = Locale.JAPANESE
+            val result = tts?.setLanguage(Locale.JAPANESE)
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                Log.w("SwitchBotService", "日本語TTSデータが不完全なためデフォルト言語を設定します")
+                tts?.setLanguage(Locale.getDefault())
+            }
+
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+            tts?.setAudioAttributes(audioAttributes)
+
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
                 override fun onDone(utteranceId: String?) { restoreOriginalVolume() }
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) { restoreOriginalVolume() }
             })
+            isTtsReady = true
+            Log.d("SwitchBotService", "TTS初期化完了")
+        } else {
+            Log.e("SwitchBotService", "TTS初期化失敗: $status")
         }
     }
 
@@ -218,21 +247,46 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
 
     private fun speak(text: String) {
         if (text.isEmpty()) return
-        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
-        originalVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-        val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        val targetVolume = (maxVolume * (WashingManager.targetVolumePercent / 100.0)).toInt()
+        if (!isTtsReady) {
+            Log.e("SwitchBotService", "TTSの初期化がまだ完了していません。スキップします: $text")
+            return
+        }
 
-        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVolume, 0)
+        try {
+            val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+            if (originalVolume == -1) {
+                originalVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+            }
+            val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val targetVolume = (maxVolume * (WashingManager.targetVolumePercent / 100.0)).toInt().coerceIn(1, maxVolume)
 
-        val params = Bundle()
-        params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "WashUtterance")
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, params, "WashUtterance")
+            try {
+                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVolume, 0)
+                audioManager.setStreamVolume(AudioManager.STREAM_ALARM, targetVolume, 0)
+            } catch (e: Exception) {
+                Log.w("SwitchBotService", "音量設定失敗（マナーモード制限等の可能性）: ${e.message}")
+            }
+
+            val utteranceId = "WashUtterance_${System.currentTimeMillis()}"
+            val params = Bundle()
+            params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId)
+            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
+        } catch (e: Exception) {
+            Log.e("SwitchBotService", "speak例外エラー: ${e.message}")
+        }
     }
 
     private fun restoreOriginalVolume() {
-        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
-        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, originalVolume, 0)
+        if (originalVolume != -1) {
+            try {
+                val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, originalVolume, 0)
+            } catch (e: Exception) {
+                Log.w("SwitchBotService", "音量復元失敗: ${e.message}")
+            } finally {
+                originalVolume = -1
+            }
+        }
     }
 
     private fun createNotificationChannel() {

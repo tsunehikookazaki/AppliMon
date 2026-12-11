@@ -137,6 +137,15 @@ class MainActivity : AppCompatActivity() {
             startWashingService()
         }
 
+        val testSpeechButton = findViewById<Button>(R.id.testSpeechButton)
+        testSpeechButton.setOnClickListener {
+            val intent = Intent(this, WashNotificationService::class.java).apply {
+                action = WashNotificationService.ACTION_TEST_SPEAK
+                putExtra(WashNotificationService.EXTRA_TEST_TEXT, "テスト音声の再生です。設定した音量で再生されています。")
+            }
+            startService(intent)
+        }
+
         unlockButton.setOnClickListener {
             WashingManager.device1.lastCompletionTime = 0L
             WashingManager.device1.statusText.value = "【 機器1: 待機中 】\n\n(ロック手動解除)"
