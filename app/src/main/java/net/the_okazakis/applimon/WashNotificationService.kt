@@ -192,13 +192,12 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
                     val responseBody = response.body?.string() ?: return
-                    Log.d("SwitchBotService", "レスポンス全文($deviceName): $responseBody")
                     val jsonObject = JSONObject(responseBody)
                     val statusCode = jsonObject.optInt("statusCode", -1)
                     val message = jsonObject.optString("message", "")
 
                     if (statusCode != 100) {
-                        Log.e("SwitchBotService", "SwitchBot APIエラー ($deviceName): statusCode=$statusCode, msg=$message")
+                        Log.e("SwitchBotService", "SwitchBot APIエラー: statusCode=$statusCode")
                         val errDetail = when (statusCode) {
                             190 -> {
                                 val availableDevices = fetchDeviceList(token, secret)
@@ -220,8 +219,6 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
                     
                     val powerWatts = parsePowerWatts(body)
 
-                    Log.e("SwitchBotService", "現在の消費電力($deviceName): $powerWatts W")
-
                     val currentTimeMillis = System.currentTimeMillis()
                     val currentTimeStr = SimpleDateFormat("HH時mm分", Locale.JAPAN).format(Date())
 
@@ -238,7 +235,6 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
                             } else {
                                 val remainingMin = ((WashingManager.cooldownDurationMs - (currentTimeMillis - state.lastCompletionTime)) / 60000) + 1
                                 state.statusText.value = "【 $deviceName: 誤検知防止ロック中 】\n\n(現在: ${powerWatts}W 検知中)\nロック残り: 約$remainingMin 分\n※「ロックを強制解除」で開始"
-                                Log.e("SwitchBotService", "電力(${powerWatts}W)を検知しましたが、ガード期間中のため開始しません。残り約${remainingMin}分")
                             }
                         } else {
                             val elapsedMs = currentTimeMillis - state.startTimeMillis
@@ -303,7 +299,6 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
                     val responseBody = response.body?.string() ?: return ""
-                    Log.e("SwitchBotService", "アカウント登録デバイス一覧: $responseBody")
                     val jsonObject = JSONObject(responseBody)
                     if (jsonObject.optInt("statusCode") == 100) {
                         val body = jsonObject.optJSONObject("body")
@@ -353,7 +348,7 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
             return
         }
         if (!isTtsReady) {
-            Log.d("SwitchBotService", "TTS初期化中のため発声要求を保存します: $text")
+            Log.d("SwitchBotService", "TTS初期化中のため発声要求を保存します")
             pendingTextToSpeak = text
             return
         }
