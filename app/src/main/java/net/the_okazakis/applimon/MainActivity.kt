@@ -78,7 +78,7 @@ class MainActivity : AppCompatActivity() {
         cooldownPicker.minValue = 1
         cooldownPicker.maxValue = 120 
 
-        volumePicker.minValue = 15
+        volumePicker.minValue = 0
         volumePicker.maxValue = 100   
         volumePicker.wrapSelectorWheel = false
 
@@ -119,7 +119,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        saveSettingsButton.setOnClickListener {
+        fun saveCurrentSettings(): Int {
             val inputSeconds = intervalPicker.value.toLong()
             val inputMinutes = cooldownPicker.value.toLong()
             val boundedVolume = volumePicker.value
@@ -133,17 +133,24 @@ class MainActivity : AppCompatActivity() {
                 putLong("cooldownMin", inputMinutes)
                 putInt("volumePercent", boundedVolume)
             }
+            return boundedVolume
+        }
 
+        saveSettingsButton.setOnClickListener {
+            saveCurrentSettings()
             startWashingService()
         }
 
         val testSpeechButton = findViewById<Button>(R.id.testSpeechButton)
         testSpeechButton.setOnClickListener {
+            val boundedVolume = saveCurrentSettings()
+
             val intent = Intent(this, WashNotificationService::class.java).apply {
                 action = WashNotificationService.ACTION_TEST_SPEAK
                 putExtra(WashNotificationService.EXTRA_TEST_TEXT, "テスト音声の再生です。設定した音量で再生されています。")
+                putExtra(WashNotificationService.EXTRA_TEST_VOLUME, boundedVolume)
             }
-            startService(intent)
+            ContextCompat.startForegroundService(this, intent)
         }
 
         unlockButton.setOnClickListener {

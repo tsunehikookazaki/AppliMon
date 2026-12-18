@@ -57,14 +57,17 @@ class SettingsActivity : ComponentActivity() {
                 return@setOnClickListener
             }
 
+            val cleanedId1 = id1.replace(":", "").replace("-", "").replace(" ", "").trim()
+            val cleanedId2 = id2.replace(":", "").replace("-", "").replace(" ", "").trim()
+
             PreferenceUtils.getEncryptedPrefs(this).edit {
                 putString("deviceName1", name1)
-                putString("deviceId1", id1)
+                putString("deviceId1", cleanedId1)
                 putString("startSpokenPhrase1", start1)
                 putString("spokenPhrase1", end1)
                 
                 putString("deviceName2", name2)
-                putString("deviceId2", id2)
+                putString("deviceId2", cleanedId2)
                 putString("startSpokenPhrase2", start2)
                 putString("spokenPhrase2", end2)
             }

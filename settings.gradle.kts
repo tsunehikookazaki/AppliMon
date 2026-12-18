@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AppliMon13"
+rootProject.name = "AppliMon14.1"
 include(":app")

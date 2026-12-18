@@ -11,8 +11,8 @@ android {
         applicationId = "net.the_okazakis.applimon"
         minSdk = 31
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.3"
+        versionCode = 8
+        versionName = "1.41"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

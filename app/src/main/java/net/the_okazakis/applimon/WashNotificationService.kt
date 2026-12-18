@@ -37,6 +37,7 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     @Volatile
     private var isTtsReady = false
+    private var pendingTextToSpeak: String? = null
     private var serviceJob: Job? = null
     private var originalVolume = -1
     private val client = OkHttpClient()
@@ -47,6 +48,7 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
     companion object {
         const val ACTION_TEST_SPEAK = "net.the_okazakis.applimon.ACTION_TEST_SPEAK"
         const val EXTRA_TEST_TEXT = "extra_test_text"
+        const val EXTRA_TEST_VOLUME = "extra_test_volume"
     }
 
     override fun onCreate() {
@@ -56,13 +58,18 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        updateNotification("バックグラウンドで監視中...")
+
         if (intent?.action == ACTION_TEST_SPEAK) {
             val testText = intent.getStringExtra(EXTRA_TEST_TEXT) ?: "テスト発声です。音声の設定は正常です。"
+            val testVolume = intent.getIntExtra(EXTRA_TEST_VOLUME, WashingManager.targetVolumePercent)
+            WashingManager.targetVolumePercent = testVolume
             speak(testText)
             return START_STICKY
         }
 
-        updateNotification("バックグラウンドで監視中...")
+        val sharedPref = getSharedPreferences("WashNotifPrefs", MODE_PRIVATE)
+        WashingManager.targetVolumePercent = sharedPref.getInt("volumePercent", WashingManager.targetVolumePercent)
 
         serviceJob?.cancel()
         serviceJob = CoroutineScope(Dispatchers.IO).launch {
@@ -137,7 +144,7 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
             }
 
             val audioAttributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build()
             tts?.setAudioAttributes(audioAttributes)
@@ -150,6 +157,11 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
             })
             isTtsReady = true
             Log.d("SwitchBotService", "TTS初期化完了")
+
+            pendingTextToSpeak?.let { text ->
+                pendingTextToSpeak = null
+                speak(text)
+            }
         } else {
             Log.e("SwitchBotService", "TTS初期化失敗: $status")
         }
@@ -167,8 +179,9 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
             val hmacBytes = mac.doFinal(stringToSign.toByteArray(Charsets.UTF_8))
             val sign = Base64.encodeToString(hmacBytes, Base64.NO_WRAP)
 
+            val cleanDeviceId = deviceId.replace(":", "").replace("-", "").replace(" ", "").trim().uppercase()
             val request = Request.Builder()
-                .url("https://api.switch-bot.com/v1.1/devices/$deviceId/status")
+                .url("https://api.switch-bot.com/v1.1/devices/$cleanDeviceId/status")
                 .addHeader("Authorization", token)
                 .addHeader("sign", sign)
                 .addHeader("nonce", nonce)
@@ -179,14 +192,33 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
                     val responseBody = response.body?.string() ?: return
+                    Log.d("SwitchBotService", "レスポンス全文($deviceName): $responseBody")
                     val jsonObject = JSONObject(responseBody)
-                    val body = jsonObject.getJSONObject("body")
-                    
-                    val powerWatts = when {
-                        body.has("watt") -> body.getDouble("watt")
-                        body.has("weight") -> body.getDouble("weight")
-                        else -> 0.0
+                    val statusCode = jsonObject.optInt("statusCode", -1)
+                    val message = jsonObject.optString("message", "")
+
+                    if (statusCode != 100) {
+                        Log.e("SwitchBotService", "SwitchBot APIエラー ($deviceName): statusCode=$statusCode, msg=$message")
+                        val errDetail = when (statusCode) {
+                            190 -> {
+                                val availableDevices = fetchDeviceList(token, secret)
+                                if (availableDevices.isNotEmpty()) {
+                                    "デバイスID「$deviceId」が無効です(wrong deviceId)。\n\n【アカウントの登録機器一覧】\n$availableDevices\n\n「プラグの入力」画面で上記のIDを設定してください。"
+                                } else {
+                                    "デバイスID「$deviceId」が無効です(wrong deviceId)。\nSwitchBotアプリの機器情報でBLE MAC (12桁) を確認してください。"
+                                }
+                            }
+                            160 -> "トークンまたはシークレットが無効です(unauthorized)。"
+                            else -> "APIエラー (code $statusCode: $message)"
+                        }
+                        state.statusText.value = "【 $deviceName: 設定エラー 】\n\n$errDetail"
+                        state.statusColor.value = Color.RED
+                        return
                     }
+
+                    val body = jsonObject.optJSONObject("body") ?: return
+                    
+                    val powerWatts = parsePowerWatts(body)
 
                     Log.e("SwitchBotService", "現在の消費電力($deviceName): $powerWatts W")
 
@@ -204,7 +236,9 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
                                 state.statusText.value = "【 $deviceName: 動作中 】\n\n開始時刻: ${state.startTimeStr}\n経過時間: 0分0秒\n(現在: $powerWatts W)"
                                 state.statusColor.value = Color.BLACK
                             } else {
-                                Log.e("SwitchBotService", "パタパタ運転を検知。ガード期間のため無視します。")
+                                val remainingMin = ((WashingManager.cooldownDurationMs - (currentTimeMillis - state.lastCompletionTime)) / 60000) + 1
+                                state.statusText.value = "【 $deviceName: 誤検知防止ロック中 】\n\n(現在: ${powerWatts}W 検知中)\nロック残り: 約$remainingMin 分\n※「ロックを強制解除」で開始"
+                                Log.e("SwitchBotService", "電力(${powerWatts}W)を検知しましたが、ガード期間中のため開始しません。残り約${remainingMin}分")
                             }
                         } else {
                             val elapsedMs = currentTimeMillis - state.startTimeMillis
@@ -245,10 +279,82 @@ class WashNotificationService : Service(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun fetchDeviceList(token: String, secret: String): String {
+        try {
+            val t = System.currentTimeMillis().toString()
+            val nonce = UUID.randomUUID().toString()
+            val stringToSign = "$token$t$nonce"
+
+            val mac = Mac.getInstance("HmacSHA256")
+            val secretKeySpec = SecretKeySpec(secret.toByteArray(Charsets.UTF_8), "HmacSHA256")
+            mac.init(secretKeySpec)
+            val hmacBytes = mac.doFinal(stringToSign.toByteArray(Charsets.UTF_8))
+            val sign = Base64.encodeToString(hmacBytes, Base64.NO_WRAP)
+
+            val request = Request.Builder()
+                .url("https://api.switch-bot.com/v1.1/devices")
+                .addHeader("Authorization", token)
+                .addHeader("sign", sign)
+                .addHeader("nonce", nonce)
+                .addHeader("t", t)
+                .addHeader("Content-Type", "application/json; charset=utf8")
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val responseBody = response.body?.string() ?: return ""
+                    Log.e("SwitchBotService", "アカウント登録デバイス一覧: $responseBody")
+                    val jsonObject = JSONObject(responseBody)
+                    if (jsonObject.optInt("statusCode") == 100) {
+                        val body = jsonObject.optJSONObject("body")
+                        val deviceList = body?.optJSONArray("deviceList")
+                        if (deviceList != null) {
+                            val namesAndIds = mutableListOf<String>()
+                            for (i in 0 until deviceList.length()) {
+                                val dev = deviceList.getJSONObject(i)
+                                val dName = dev.optString("deviceName")
+                                val dId = dev.optString("deviceId")
+                                val dType = dev.optString("deviceType")
+                                namesAndIds.add("・$dName ($dType): $dId")
+                            }
+                            return namesAndIds.joinToString("\n")
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("SwitchBotService", "デバイス一覧取得エラー: ${e.message}")
+        }
+        return ""
+    }
+
+    private fun parsePowerWatts(body: JSONObject): Double {
+        val keys = listOf("watt", "watts", "weight", "power", "powerWatts")
+        for (key in keys) {
+            if (body.has(key)) {
+                val strVal = body.optString(key)
+                val dblVal = strVal.toDoubleOrNull() ?: body.optDouble(key, 0.0)
+                if (dblVal > 0.0) return dblVal
+            }
+        }
+        if (body.has("electricCurrent") && body.has("voltage")) {
+            val current = body.optString("electricCurrent").toDoubleOrNull() ?: body.optDouble("electricCurrent", 0.0)
+            val voltage = body.optString("voltage").toDoubleOrNull() ?: body.optDouble("voltage", 0.0)
+            val currentAmp = if (current > 100) current / 1000.0 else current
+            return currentAmp * voltage
+        }
+        return 0.0
+    }
+
     private fun speak(text: String) {
         if (text.isEmpty()) return
+        if (WashingManager.targetVolumePercent <= 0) {
+            Log.d("SwitchBotService", "音量が0%のため発声をスキップします")
+            return
+        }
         if (!isTtsReady) {
-            Log.e("SwitchBotService", "TTSの初期化がまだ完了していません。スキップします: $text")
+            Log.d("SwitchBotService", "TTS初期化中のため発声要求を保存します: $text")
+            pendingTextToSpeak = text
             return
         }
 

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">AppliMon13</string>
+    <string name="app_name">AppliMon14.1</string>
     <string name="help_title">アプリの使用方法</string>
     <string name="help_step1_title">1. SwitchBot連携の準備</string>
     <string name="help_step1_desc">SwitchBotアプリの「プロフィール」→「設定」→「開発者向けオプション」からトークンとシークレットを取得してください。詳しくはこちら</string>
@@ -69,14 +69,14 @@
     <string name="button_open_token_settings">トークン設定画面を開く</string>
 
     <!-- Settings Activity -->
-    <string name="settings_device1_section">■ 機器1の設定</string>
-    <string name="settings_device2_section">■ 機器2の設定</string>
-    <string name="label_device_display_name">機器名 (表示用)</string>
+    <string name="settings_device1_section">■ 接続家電1の設定</string>
+    <string name="settings_device2_section">■ 接続家電2の設定</string>
+    <string name="label_device_display_name">家電名 (表示用)</string>
     <string name="hint_device_display_name">例：洗濯機</string>
     <string name="label_device_id">デバイスID</string>
     <string name="hint_device_id">デバイスIDを入力</string>
     <string name="label_start_phrase">開始時の発声内容</string>
-    <string name="hint_start_phrase">例：動作を開始しました</string>
+    <string name="hint_start_phrase">例：洗濯を開始しました</string>
     <string name="label_end_phrase">終了時の発声内容</string>
     <string name="hint_end_phrase">例：洗濯が終わりました</string>
     <string name="button_save_settings">保存する</string>
